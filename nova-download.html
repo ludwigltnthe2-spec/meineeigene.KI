@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nova Lernassistent</title>
+<meta name="claude:search" content="Ein deutschsprachiger Lernassistent als Chat-App für die Schule. Man stellt Fragen, lässt sich abfragen oder plant das Lernen, im Demo-Modus oder mit eigenem API-Schlüssel. Sieht aus wie ein kariertes Schulheft mit Hell- und Dunkelmodus.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eef5;--paper:#fcfdff;--grid:#dbe6f3;--ink:#172449;--soft:#56627f;--blue:#2446c7;--on:#fff;--mark:#ffe45c;--red:#df5b62;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111a30;--paper:#17223d;--grid:#213052;--ink:#e8eefc;--soft:#9dabcd;--blue:#8fa8ff;--on:#0f1730;--mark:#6b5a12;--red:#c9626b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111a30;--paper:#17223d;--grid:#213052;--ink:#e8eefc;--soft:#9dabcd;--blue:#8fa8ff;--on:#0f1730;--mark:#6b5a12;--red:#c9626b}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--grid);background:var(--paper);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--blue);color:var(--on);border-color:var(--blue)}
+aside{width:240px;padding:14px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:var(--bg)}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0}
+#list{flex:1;overflow:auto}
+#list button{display:block;width:100%;text-align:left;border:0;background:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list button.on{background:var(--mark)}
+main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--paper)}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--grid)}
+header h2{flex:1;font-size:1.1rem}header small{font:400 .8rem "Atkinson Hyperlegible",sans-serif;color:var(--soft);display:block}
+#log{flex:1;overflow:auto;padding:24px max(16px,calc(50% - 370px));background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;background-attachment:local}
+.msg{margin:0 0 18px;animation:in .2s ease-out}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 14px;background:var(--paper)}
+.user{margin-left:15%;display:flex;justify-content:flex-end}
+.user .text{background:var(--blue);color:var(--on);border-radius:14px 14px 3px 14px}
+.ai .text{border-left:3px solid var(--red)}
+.ai button{font-size:.8rem;margin-top:6px;padding:2px 10px}
+@keyframes in{from{opacity:0;transform:translateY(5px)}}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--blue);animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{50%{transform:translateY(-5px)}}
+.empty{margin-top:8vh}.empty h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin-bottom:20px}
+.empty button{display:block;margin:8px 0;text-align:left}
+form#f{display:flex;gap:8px;padding:12px max(12px,calc(50% - 370px));border-top:1px solid var(--grid)}
+#q{flex:1;resize:none;max-height:160px;border:1px solid var(--grid);border-radius:10px;padding:10px;background:var(--bg)}
+dialog{width:min(440px,94vw);border:1px solid var(--grid);border-radius:14px;background:var(--paper);color:var(--ink);padding:20px}
+dialog label{display:block;margin-top:10px;font-size:.9rem}
+dialog input:not([type=checkbox]),dialog select,dialog textarea{width:100%;padding:8px;border:1px solid var(--grid);border-radius:8px;background:var(--bg)}
+.hint{font-size:.8rem;color:var(--soft)}
+#menu{display:none}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px));box-shadow:0 0 30px #0006}aside.open{transform:none}#menu{display:block}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <h1 class="brand"></h1>
+  <button class="primary" id="new">Neuer Chat</button>
+  <div id="list"></div>
+  <button id="theme">Hell / Dunkel</button>
+  <button id="openSet">Einstellungen</button>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Chats anzeigen">☰</button>
+    <h2><span class="brand"></span><small id="mode"></small></h2>
+    <button id="reset">Chat leeren</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="q" rows="1" placeholder="Frag etwas …" aria-label="Nachricht"></textarea>
+    <button class="primary">Senden</button>
+  </form>
+</main>
+
+<dialog id="set">
+  <h2>Einstellungen</h2>
+  <label>Name <input id="name"></label>
+  <label>Tonfall <select id="tone"><option value="locker">Locker</option><option value="professionell">Professionell</option><option value="präzise">Präzise und knapp</option></select></label>
+  <label>Verhalten (System-Prompt, wirkt im API-Modus) <textarea id="system" rows="4"></textarea></label>
+  <label>Modus <select id="provider"><option value="demo">Demo (ohne Schlüssel)</option><option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></label>
+  <label>Modellname <input id="model" placeholder="leer = Standard (bei OpenAI Pflicht)"></label>
+  <label>API-Schlüssel <input id="key" type="password" autocomplete="off"></label>
+  <label><input id="remember" type="checkbox"> Schlüssel in diesem Browser speichern (unverschlüsselt)</label>
+  <p class="hint">API-Modus: In der veröffentlichten Vorschau sind externe Anfragen gesperrt. Lade die HTML-Datei herunter und öffne sie selbst. Manche Anbieter blockieren Browser-Anfragen (CORS), dann brauchst du einen kleinen Proxy-Server.</p>
+  <button class="primary" id="save">Speichern</button>
+  <button id="cancel">Abbrechen</button>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch{ return null } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch{} }
+};
+const cfg = Object.assign({name:'Nova',tone:'locker',provider:'demo',model:'',key:'',remember:false,theme:'',
+  system:'Du bist ein geduldiger Lernassistent. Erkläre Schritt für Schritt, mit Beispielen, und stelle am Ende eine kurze Kontrollfrage.'}, store.get('nova.cfg'));
+let chats = store.get('nova.chats') || [], current = chats[0], busy = false;
+
+function save(){
+  store.set('nova.cfg', {...cfg, key: cfg.remember ? cfg.key : ''});
+  store.set('nova.chats', chats);
+}
+function newChat(){
+  if(current && !current.msgs.length) return;
+  current = {id:Date.now(), msgs:[]}; chats.unshift(current);
+}
+if(!current) newChat();
+
+/* ===== EIGENES WISSEN: hier Einträge ergänzen ===== */
+const WISSEN = [
+  {k:['photosynthese'], a:'Pflanzen machen aus Licht, Wasser und CO₂ Traubenzucker und Sauerstoff.\n6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂'},
+  {k:['pythagoras'], a:'Im rechtwinkligen Dreieck gilt a² + b² = c² (c ist die längste Seite).\nBeispiel: a=3, b=4 → c = √25 = 5'},
+  {k:['französische revolution'], a:'Beginn 1789 (Sturm auf die Bastille). Ursachen: Staatsschulden, Hunger, Ungerechtigkeit der Ständegesellschaft. Ideen: Freiheit, Gleichheit, Brüderlichkeit.'},
+  {k:['simple past','present perfect'], a:'Simple Past: abgeschlossen, mit Zeitpunkt (I went yesterday).\nPresent Perfect: Bezug zu jetzt (I have been there).'},
+  {k:['prozent'], a:'Prozentwert = Grundwert × Prozentsatz / 100.\nBeispiel: 20 % von 80 = 16'}
+];
+const QUIZ = [['Was ist 7 · 8?','56'],['In welchem Jahr begann die Französische Revolution?','1789'],['Welches Gas geben Pflanzen bei der Photosynthese ab?','sauerstoff'],['Wie heißt die Vergangenheit von „go“ (Simple Past)?','went']];
+
+/* ===== DEMO-LOGIK: eigene Regeln hier einbauen ===== */
+function demo(text, chat){
+  const t = text.toLowerCase().trim();
+  const wrap = a => ({locker:'Klar! '+a+'\n\nNoch Fragen? 🙂', professionell:'Gern. '+a+'\n\nSoll ich etwas vertiefen?', 'präzise':a}[cfg.tone]);
+  if(chat.quiz != null){
+    const [,sol] = QUIZ[chat.quiz];
+    const ok = t.split(/[^a-zäöüß0-9]+/).includes(sol);
+    const res = ok ? 'Richtig!' : 'Nicht ganz. Lösung: ' + sol + '.';
+    if(t.includes('stopp') || chat.quiz === QUIZ.length-1){ delete chat.quiz; return res+'\nQuiz beendet.'; }
+    chat.quiz++; return res+'\n\nNächste Frage: '+QUIZ[chat.quiz][0];
+  }
+  if(/quiz|frag mich|abfragen/.test(t)){ chat.quiz = 0; return 'Los geht’s („stopp“ beendet).\n\n'+QUIZ[0][0]; }
+  const m = t.replace(/,/g,'.').match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x·:])\s*(-?\d+(?:\.\d+)?)\s*[=?]*$/);
+  if(m){
+    const a=+m[1], b=+m[3], op=m[2];
+    if((op==='/'||op===':') && !b) return 'Durch null kann man nicht teilen.';
+    const r = op==='+'?a+b : op==='-'?a-b : (op==='/'||op===':')?a/b : a*b;
+    return wrap(`${a} ${op} ${b} = ${+r.toFixed(6)}`.replace(/\./g,','));
+  }
+  const hit = WISSEN.find(w => w.k.some(k => t.includes(k)));
+  if(hit) return wrap(hit.a);
+  if(/lernplan|prüfung|schularbeit|klausur/.test(t)) return wrap('Dein 5-Tage-Plan:\n1. Stoff sichten und Lücken markieren\n2. Schwerstes Thema erklären üben\n3. Aufgaben rechnen oder schreiben\n4. Probetest unter Zeitdruck\n5. Kurz wiederholen und früh schlafen');
+  if(/hallo|hi\b|servus/.test(t)) return `Hallo, ich bin ${cfg.name}. Was lernst du gerade?`;
+  return wrap('Dazu habe ich im Demo-Modus noch kein Wissen. Ich kann: '+WISSEN.map(w=>w.k[0]).join(', ')+', einfache Rechnungen, Quiz und Lernpläne. Für freie Fragen wähle in den Einstellungen den API-Modus.');
+}
+
+/* ===== ECHTE API: weitere Anbieter hier ergänzen ===== */
+async function api(msgs){
+  if(!cfg.key) throw Error('Kein API-Schlüssel eingetragen.');
+  const system = `${cfg.system}\nDein Name ist ${cfg.name}. Tonfall: ${cfg.tone}. Antworte in der Sprache der Frage.`;
+  const hist = msgs.filter(m=>!m.error).slice(-20).map(({role,content})=>({role,content}));
+  while(hist[0]?.role==='assistant') hist.shift();
+  let url, headers={'Content-Type':'application/json'}, body, read;
+  if(cfg.provider==='anthropic'){
+    url='https://api.anthropic.com/v1/messages';
+    Object.assign(headers,{'x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});
+    body={model:cfg.model||'claude-sonnet-5-6',max_tokens:4000,system,messages:hist};
+    read=d=>d.content.filter(c=>c.type==='text').map(c=>c.text).join('');
+  }else if(cfg.provider==='openai'){
+    if(!cfg.model) throw Error('Bitte bei OpenAI einen Modellnamen eintragen.');
+    url='https://api.openai.com/v1/chat/completions';
+    headers.Authorization='Bearer '+cfg.key;
+    body={model:cfg.model,messages:[{role:'system',content:system},...hist]};
+    read=d=>d.choices[0].message.content;
+  }else{
+    url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model||'gemini-flash-latest')}:generateContent`;
+    headers['x-goog-api-key']=cfg.key;
+    body={systemInstruction:{parts:[{text:system}]},contents:hist.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}))};
+    read=d=>d.candidates[0].content.parts.map(p=>p.text||'').join('');
+  }
+  let res;
+  try{ res = await fetch(url,{method:'POST',headers,body:JSON.stringify(body)}) }
+  catch{ throw Error('Keine Verbindung. Ursache ist meist CORS, die gesperrte Vorschau oder fehlendes Internet.') }
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw Error(`Fehler ${res.status}: ${data.error?.message || 'Schlüssel und Modell prüfen.'}`);
+  return read(data) || 'Leere Antwort erhalten.';
+}
+
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls)e.className=cls; if(text)e.textContent=text; return e; }
+function render(){
+  document.querySelectorAll('.brand').forEach(e=>e.textContent=cfg.name);
+  $('#mode').textContent = cfg.provider==='demo' ? 'Demo-Modus' : 'API-Modus';
+  document.documentElement.dataset.theme = cfg.theme;
+  $('#list').replaceChildren(...chats.map(c=>{
+    const b=el('button', c===current?'on':'', c.msgs[0]?.content || 'Leerer Chat');
+    b.onclick=()=>{current=c; $('#side').classList.remove('open'); render()}; return b;
+  }));
+  const log=$('#log'); log.replaceChildren();
+  if(!current.msgs.length){
+    const box=el('div','empty'); box.append(el('h1','','Was lernen wir heute?'));
+    ['Erkläre mir die Photosynthese','Starte ein Quiz','Hilf mir mit einem Lernplan für die Prüfung','Was ist 12 * 17?'].forEach(p=>{
+      const b=el('button','',p); b.onclick=()=>send(p); box.append(b);
+    });
+    log.append(box);
+  }
+  current.msgs.forEach(m=>{
+    const d=el('div','msg '+(m.role==='user'?'user':'ai'));
+    d.append(el('div','text',m.content));
+    if(m.role!=='user'){
+      const b=el('button','','Kopieren');
+      b.onclick=async()=>{ try{await navigator.clipboard.writeText(m.content); b.textContent='Kopiert'}catch{b.textContent='Bitte Text markieren'} };
+      d.append(b);
+    }
+    log.append(d);
+  });
+  if(busy===current){ const d=el('div','msg ai'), t=el('div','text dots'); t.setAttribute('aria-label',cfg.name+' denkt'); t.append(el('i'),el('i'),el('i'),el('span','',' '+cfg.name+' denkt …')); d.append(t); log.append(d); }
+  log.scrollTop = current.msgs.length ? log.scrollHeight : 0;
+}
+async function send(text){
+  text=text.trim(); if(!text||busy) return;
+  const chat=current; chat.msgs.push({role:'user',content:text});
+  busy=chat; $('#q').value=''; save(); render();
+  let reply;
+  try{
+    const content = cfg.provider==='demo'
+      ? (await new Promise(r=>setTimeout(r,600)), demo(text,chat))
+      : await api(chat.msgs);
+    reply={role:'assistant',content};
+  }catch(e){ reply={role:'assistant',content:'⚠️ '+e.message,error:true}; }
+  chat.msgs.push(reply); busy=false; save(); render();
+}
+
+$('#f').onsubmit=e=>{e.preventDefault(); send($('#q').value)};
+$('#q').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); send($('#q').value)} };
+$('#new').onclick=()=>{newChat(); $('#side').classList.remove('open'); save(); render()};
+$('#menu').onclick=()=>$('#side').classList.toggle('open');
+$('#log').onclick=()=>$('#side').classList.remove('open');
+let armed;
+$('#reset').onclick=e=>{ /* zweiter Klick bestätigt */
+  const b=e.target;
+  if(busy) return;
+  if(!armed){ b.textContent='Wirklich leeren?'; armed=setTimeout(()=>{armed=0;b.textContent='Chat leeren'},3000); return; }
+  clearTimeout(armed); armed=0; b.textContent='Chat leeren';
+  current.msgs=[]; delete current.quiz; save(); render();
+};
+$('#theme').onclick=()=>{
+  const dark = cfg.theme ? cfg.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  cfg.theme=dark?'light':'dark'; save(); render();
+};
+const fields=['name','tone','system','provider','model','key'];
+$('#openSet').onclick=()=>{ fields.forEach(f=>$('#'+f).value=cfg[f]); $('#remember').checked=cfg.remember; $('#side').classList.remove('open'); $('#set').showModal(); };
+$('#cancel').onclick=()=>$('#set').close();
+$('#save').onclick=()=>{ fields.forEach(f=>cfg[f]=$('#'+f).value.trim()); cfg.name=cfg.name||'Nova'; cfg.remember=$('#remember').checked; save(); render(); $('#set').close(); };
+render();
+</script>
+</body>
+</html>
