@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nova Lernassistent</title>
+<meta name="claude:search" content="Ein deutschsprachiger Lernassistent als Chat-App für die Schule. Man stellt Fragen, lässt sich abfragen oder plant das Lernen, im Demo-Modus oder mit eigenem API-Schlüssel. Sieht aus wie ein kariertes Schulheft mit Hell- und Dunkelmodus.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eef5;--paper:#fcfdff;--grid:#dbe6f3;--ink:#172449;--soft:#56627f;--blue:#2446c7;--on:#fff;--mark:#ffe45c;--red:#df5b62;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111a30;--paper:#17223d;--grid:#213052;--ink:#e8eefc;--soft:#9dabcd;--blue:#8fa8ff;--on:#0f1730;--mark:#6b5a12;--red:#c9626b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111a30;--paper:#17223d;--grid:#213052;--ink:#e8eefc;--soft:#9dabcd;--blue:#8fa8ff;--on:#0f1730;--mark:#6b5a12;--red:#c9626b}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--grid);background:var(--paper);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{background:var(--blue);color:var(--on);border-color:var(--blue)}
+aside{width:240px;padding:14px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:var(--bg)}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0}
+#list{flex:1;overflow:auto}
+#list button{display:block;width:100%;text-align:left;border:0;background:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list button.on{background:var(--mark)}
+main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--paper)}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--grid)}
+header h2{flex:1;font-size:1.1rem}header small{font:400 .8rem "Atkinson Hyperlegible",sans-serif;color:var(--soft);display:block}
+#log{flex:1;overflow:auto;padding:24px max(16px,calc(50% - 370px));background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;background-attachment:local}
+.msg{margin:0 0 18px;animation:in .2s ease-out}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 14px;background:var(--paper)}
+.user{margin-left:15%;display:flex;justify-content:flex-end}
+.user .text{background:var(--blue);color:var(--on);border-radius:14px 14px 3px 14px}
+.ai .text{border-left:3px solid var(--red)}
+.ai button{font-size:.8rem;margin-top:6px;padding:2px 10px}
+@keyframes in{from{opacity:0;transform:translateY(5px)}}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--blue);animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{50%{transform:translateY(-5px)}}
+.empty{margin-top:8vh}.empty h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin-bottom:20px}
+.empty button{display:block;margin:8px 0;text-align:left}
+form#f{display:flex;gap:8px;padding:12px max(12px,calc(50% - 370px));border-top:1px solid var(--grid)}
+#q{flex:1;resize:none;max-height:160px;border:1px solid var(--grid);border-radius:10px;padding:10px;background:var(--bg)}
+dialog{width:min(440px,94vw);border:1px solid var(--grid);border-radius:14px;background:var(--paper);color:var(--ink);padding:20px}
+dialog label{display:block;margin-top:10px;font-size:.9rem}
+dialog input:not([type=checkbox]),dialog select,dialog textarea{width:100%;padding:8px;border:1px solid var(--grid);border-radius:8px;background:var(--bg)}
+.hint{font-size:.8rem;color:var(--soft)}
+#menu{display:none}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px));box-shadow:0 0 30px #0006}aside.open{transform:none}#menu{display:block}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <h1 class="brand"></h1>
+  <button class="primary" id="new">Neuer Chat</button>
+  <div id="list"></div>
+  <button id="theme">Hell / Dunkel</button>
+  <button id="openSet">Einstellungen</button>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Chats anzeigen">☰</button>
+    <h2><span class="brand"></span><small id="mode"></small></h2>
+    <button id="reset">Chat leeren</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="q" rows="1" placeholder="Frag etwas …" aria-label="Nachricht"></textarea>
+    <button class="primary">Senden</button>
+  </form>
+</main>
+
+<dialog id="set">
+  <h2>Einstellungen</h2>
+  <label>Name <input id="name"></label>
+  if(hit) return wrap(hit.a);
+  if(/lernplan|prüfung|schularbeit|klausur/.test(t)) return wrap('Dein 5-Tage-Plan:\n1. Stoff sichten und Lücken markieren\n2. Schwerstes Thema erklären üben\n3. Aufgaben rechnen oder schreiben\n4. Probetest unter Zeitdruck\n5. Kurz wiederholen und früh schlafen');
+  if(/hallo|hi\b|servus/.test(t)) return `Hallo, ich bin ${cfg.name}. Was lernst du gerade?`;
+  return wrap('Dazu habe ich im Demo-Modus noch kein Wissen. Ich kann: '+WISSEN.map(w=>w.k[0]).join(', ')+', einfache Rechnungen, Quiz und Lernpläne. Für freie Fragen wähle in den Einstellungen den API-Modus.');
+}
+
+/* ===== ECHTE API: weitere Anbieter hier ergänzen ===== */
+async function api(msgs){
+  if(!cfg.key) throw Error('Kein API-Schlüssel eingetragen.');
+  const system = `${cfg.system}\nDein Name ist ${cfg.name}. Tonfall: ${cfg.tone}. Antworte in der Sprache der Frage.`;
+  const hist = msgs.filter(m=>!m.error).slice(-20).map(({role,content})=>({role,content}));
+  while(hist[0]?.role==='assistant') hist.shift();
+  let url, headers={'Content-Type':'application/json'}, body, read;
+  if(cfg.provider==='anthropic'){
+    url='https://api.anthropic.com/v1/messages';
+    Object.assign(headers,{'x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'});
+    body={model:cfg.model||'claude-sonnet-5-6',max_tokens:4000,system,messages:hist};
+    read=d=>d.content.filter(c=>c.type==='text').map(c=>c.text).join('');
+  }else if(cfg.provider==='openai'){
+    if(!cfg.model) throw Error('Bitte bei OpenAI einen Modellnamen eintragen.');
+    url='https://api.openai.com/v1/chat/completions';
+    headers.Authorization='Bearer '+cfg.key;
+    body={model:cfg.model,messages:[{role:'system',content:system},...hist]};
+    read=d=>d.choices[0].message.content;
+  }else{
+    url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model||'gemini-flash-latest')}:generateContent`;
+    headers['x-goog-api-key']=cfg.key;
+    body={systemInstruction:{parts:[{text:system}]},contents:hist.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}))};
+    read=d=>d.candidates[0].content.parts.map(p=>p.text||'').join('');
+  }
+  let res;
+  try{ res = await fetch(url,{method:'POST',headers,body:JSON.stringify(body)}) }
+  catch{ throw Error('Keine Verbindung. Ursache ist meist CORS, die gesperrte Vorschau oder fehlendes Internet.') }
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw Error(`Fehler ${res.status}: ${data.error?.message || 'Schlüssel und Modell prüfen.'}`);
+  return read(data) || 'Leere Antwort erhalten.';
+}
+
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls)e.className=cls; if(text)e.textContent=text; return e; }
+function render(){
+  document.querySelectorAll('.brand').forEach(e=>e.textContent=cfg.name);
+  $('#mode').textContent = cfg.provider==='demo' ? 'Demo-Modus' : 'API-Modus';
+  document.documentElement.dataset.theme = cfg.theme;
+  $('#list').replaceChildren(...chats.map(c=>{
+    const b=el('button', c===current?'on':'', c.msgs[0]?.content || 'Leerer Chat');
+    b.onclick=()=>{current=c; $('#side').classList.remove('open'); render()}; return b;
+  }));
+  const log=$('#log'); log.replaceChildren();
+  if(!current.msgs.length){
+    const box=el('div','empty'); box.append(el('h1','','Was lernen wir heute?'));
+    ['Erkläre mir die Photosynthese','Starte ein Quiz','Hilf mir mit einem Lernplan für die Prüfung','Was ist 12 * 17?'].forEach(p=>{
+      const b=el('button','',p); b.onclick=()=>send(p); box.append(b);
+    });
+    log.append(box);
+  }
+  current.msgs.forEach(m=>{
+    const d=el('div','msg '+(m.role==='user'?'user':'ai'));
+    d.append(el('div','text',m.content));
+    if(m.role!=='user'){
+      const b=el('button','','Kopieren');
+      b.onclick=async()=>{ try{await navigator.clipboard.writeText(m.content); b.textContent='Kopiert'}catch{b.textContent='Bitte Text markieren'} };
+      d.append(b);
+    }
+    log.append(d);
+  });
+  if(busy===current){ const d=el('div','msg ai'), t=el('div','text dots'); t.setAttribute('aria-label',cfg.name+' denkt'); t.append(el('i'),el('i'),el('i'),el('span','',' '+cfg.name+' denkt …')); d.append(t); log.append(d); }
+  log.scrollTop = current.msgs.length ? log.scrollHeight : 0;
+}
+async function send(text){
+  text=text.trim(); if(!text||busy) return;
+  const chat=current; chat.msgs.push({role:'user',content:text});
+  busy=chat; $('#q').value=''; save(); render();
+  let reply;
+  try{
+    const content = cfg.provider==='demo'
+      ? (await new Promise(r=>setTimeout(r,600)), demo(text,chat))
+      : await api(chat.msgs);
+    reply={role:'assistant',content};
+  }catch(e){ reply={role:'assistant',content:'⚠️ '+e.message,error:true}; }
+  chat.msgs.push(reply); busy=false; save(); render();
+}
+
+$('#f').onsubmit=e=>{e.preventDefault(); send($('#q').value)};
+$('#q').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault(); send($('#q').value)} };
+$('#new').onclick=()=>{newChat(); $('#side').classList.remove('open'); save(); render()};
+$('#menu').onclick=()=>$('#side').classList.toggle('open');
+$('#log').onclick=()=>$('#side').classList.remove('open');
+let armed;
+$('#reset').onclick=e=>{ /* zweiter Klick bestätigt */
+  const b=e.target;
+  if(busy) return;
+  if(!armed){ b.textContent='Wirklich leeren?'; armed=setTimeout(()=>{armed=0;b.textContent='Chat leeren'},3000); return; }
+  clearTimeout(armed); armed=0; b.textContent='Chat leeren';
+  current.msgs=[]; delete current.quiz; save(); render();
+};
+$('#theme').onclick=()=>{
+  const dark = cfg.theme ? cfg.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  cfg.theme=dark?'light':'dark'; save(); render();
+};
+const fields=['name','tone','system','provider','model','key'];
+$('#openSet').onclick=()=>{ fields.forEach(f=>$('#'+f).value=cfg[f]); $('#remember').checked=cfg.remember; $('#side').classList.remove('open'); $('#set').showModal(); };
+$('#cancel').onclick=()=>$('#set').close();
+$('#save').onclick=()=>{ fields.forEach(f=>cfg[f]=$('#'+f).value.trim()); cfg.name=cfg.name||'Nova'; cfg.remember=$('#remember').checked; save(); render(); $('#set').close(); };
+render();
+</script>
+</body>
+</html>
